@@ -1,77 +1,75 @@
 # URLSweep
 
-Ekstensi Chrome yang menghapus parameter pelacak (*tracking*) dari URL,
-supaya link yang kamu buka bersih dan tidak membawa data pengunjung.
+A Chrome extension that removes tracking parameters from URLs, so the
+links you open are clean and do not carry visitor data.
 
-Contoh: `https://example.com/artikel?utm_source=newsletter&fbclid=abc`
-menjadi `https://example.com/artikel`.
+Example: `https://example.com/article?utm_source=newsletter&fbclid=abc`
+becomes `https://example.com/article`.
 
-<img width="340" alt="Popup URLSweep: status aktif di www.example.com" src="screenshots/popup.png" />
+<img width="340" alt="URLSweep popup: active status on www.example.com" src="screenshots/popup.png" />
 
-<img width="720" alt="Halaman pengaturan URLSweep" src="screenshots/options.png" />
+<img width="720" alt="URLSweep settings page" src="screenshots/options.png" />
 
-## Cara memasang
+## Installation
 
-Butuh Chrome versi 116 atau lebih baru. Waktu memasang sekitar 2 menit.
+Requires Chrome 116 or newer. Takes about 2 minutes.
 
-1. Buka halaman [Releases](https://github.com/Mysteriza/NeatURLs/releases).
-2. Unduh `URLSweep.zip` dari rilis terbaru.
-3. Ekstrak file ZIP ke folder baru, misalnya di Desktop.
-4. Buka `chrome://extensions/` di Chrome, lalu nyalakan **Developer mode**
-   (toggle di pojok kanan atas).
-5. Klik **Load unpacked**, pilih folder hasil ekstrak tadi.
-6. Selesai. Ikon URLSweep muncul di toolbar Chrome. Sematkan ikonnya
-   (klik ikon puzzle di toolbar, lalu pin URLSweep) agar mudah dijangkau.
+1. Open the [Releases](https://github.com/Mysteriza/NeatURLs/releases) page.
+2. Download `URLSweep.zip` from the latest release.
+3. Extract the ZIP to a new folder, for example on your Desktop.
+4. Open `chrome://extensions/` in Chrome, then turn on **Developer mode**
+   (toggle in the top right corner).
+5. Click **Load unpacked** and pick the extracted folder.
+6. Done. The URLSweep icon appears in the Chrome toolbar. Pin it (click
+   the puzzle icon in the toolbar, then pin URLSweep) to keep it handy.
 
-Alternatif untuk pengembang: clone repo ini, lalu ulangi langkah 4 dan 5
-dengan memilih folder hasil clone.
+For developers: clone this repository, then repeat steps 4 and 5 with the
+cloned folder.
 
-## Cara memakai
+## Usage
 
-- **Klik ikon URLSweep** di situs mana pun untuk melihat statusnya.
-  Dari popup kamu bisa menonaktifkan filter khusus situs itu, atau
-  menjeda ekstensi sepenuhnya. Kedua tombol akan memuat ulang halaman.
-- **Membersihkan satu link secara manual:** tempel link di kolom
-  *Manual URL Purifier*, klik **Purify** (atau tekan Enter). Link bersih
-  akan menggantikan isi kolom dan tersalin ke clipboard.
-- **Pengaturan** (ikon roda gigi di popup): daftar situs pengecualian,
-  parameter pelacak buatanmu sendiri, statistik, dan backup pengaturan.
+- **Click the URLSweep icon** on any site to see its status. From the
+  popup you can disable filtering for that site only, or pause the
+  extension everywhere. Both buttons reload the page.
+- **Clean a single link by hand:** paste it into *Manual URL Purifier*
+  and click **Purify** (or press Enter). The cleaned link replaces the
+  input and is copied to your clipboard.
+- **Settings** (gear icon in the popup): exception list, your own
+  tracker parameters, statistics, and backup.
 
-## Jika ada situs yang tidak berfungsi
+## If a site stops working
 
-URLSweep sengaja tidak menyentuh parameter login (misalnya `code` dan
-`state`) dan melewati halaman seperti `/login` dan `/callback`, jadi
-situs pada umumnya tetap berjalan normal.
+URLSweep never touches login parameters (such as `code` and `state`) and
+skips pages like `/login` and `/callback`, so sites should keep working
+normally.
 
-Kalau masih ada situs yang rusak, tambahkan situs itu ke daftar
-pengecualian:
+If a site still breaks, add it to the exception list:
 
-1. Buka situs tersebut, klik ikon URLSweep.
-2. Klik **Disable for this website**.
-3. Halaman akan memuat ulang tanpa dibersihkan sama sekali.
+1. Open the site and click the URLSweep icon.
+2. Click **Disable for this website**.
+3. The page reloads with no cleaning at all.
 
-Kamu juga bisa mengelolanya di halaman pengaturan, bagian
+You can also manage the list on the settings page, under
 **Website Allowlist**.
 
-## Privasi
+## Privacy
 
-Tidak ada akun, tidak ada analytics, dan tidak ada data yang dikirim ke
-mana pun. Pengaturan dan statistik hanya tersimpan di perangkatmu.
-Satu-satunya akses internet adalah mengunduh daftar aturan pelacak dari
-ClearURLs seminggu sekali.
+No account, no analytics, no data sent anywhere. Settings and statistics
+stay on your device. The only network request is the weekly download of
+the ClearURLs tracking rules.
 
-## Untuk pengembang
+## For developers
 
-Tanpa proses build dan tanpa dependensi eksternal. Versi ekstensi hanya
-ada di `version` pada `manifest.json` (`package.json` harus sama, dijaga
-test). Tes dan pemeriksaan sintaks:
+No build step and no external dependencies. The extension version lives
+only in `version` in `manifest.json` (`package.json` must match, and a
+test enforces it). Tests and syntax check:
 
 ```bash
 npm test
 npm run check
 ```
 
-`background.js` memakai classic service worker plus `importScripts`
-karena `shared.js` dipakai bersama oleh content script dan popup.
-Push ke `main` akan men-tag versi dari `manifest.json` dan membuat
-Release berisi `URLSweep.zip` secara otomatis.
+`background.js` is a classic service worker using `importScripts`
+because `shared.js` is shared with the content script and popup pages.
+Pushing to `main` tags the version from `manifest.json` and publishes a
+Release with `URLSweep.zip`.
