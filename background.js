@@ -537,5 +537,13 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     return true;
   }
 
+  // Settings changed from the popup: apply them synchronously so an
+  // immediate reload after the toggle already sees the new allowlist
+  // or global state instead of racing the debounced storage listener.
+  if (request.action === "syncRules") {
+    updateAllRules(false).then(() => sendResponse({ ok: true }));
+    return true;
+  }
+
   return false;
 });

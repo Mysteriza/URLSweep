@@ -123,7 +123,11 @@ function createHarness() {
 
 const sendMessage = (harness, request) =>
   new Promise((resolve) => {
-    harness.listeners.message(request, {}, resolve);
+    const timer = setTimeout(() => resolve(undefined), 1500);
+    harness.listeners.message(request, {}, (response) => {
+      clearTimeout(timer);
+      resolve(response);
+    });
   });
 
 test("install syncs DNR rules without protected OAuth parameters", async () => {
@@ -152,6 +156,20 @@ test("install syncs DNR rules without protected OAuth parameters", async () => {
   });
   assert.equal(state.providers.length, 2);
   assert.deepEqual(state.customTrackers, []);
+});
+
+test("syncRules applies allowlist changes before the popup reloads", async () => {
+  const harness = createHarness();
+  await harness.listeners.installed({ reason: "install" });
+  harness.store.allowlist = ["example.com"];
+  const response = await sendMessage(harness, { action: "syncRules" });
+  assert.equal(response.ok, true);
+  const allowRule = harness.lastUpdate.addRules.find(
+    (rule) => rule.action.type === "allowAllRequests",
+  );
+  assert.ok(allowRule);
+  assert.equal(allowRule.condition.requestDomains.length, 1);
+  assert.equal(allowRule.condition.requestDomains[0], "example.com");
 });
 
 test("update does not reset existing stats", async () => {

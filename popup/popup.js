@@ -160,6 +160,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         curr.push(currentDomain);
       }
       await chrome.storage.local.set({ allowlist: curr });
+      await chrome.runtime
+        .sendMessage({ action: "syncRules" })
+        .catch(() => null);
       isAllowed = !isAllowed;
       renderState();
       chrome.tabs.reload(tab.id);
@@ -173,6 +176,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       isGloballyDisabled = !isGloballyDisabled;
       await chrome.storage.local.set({ isGloballyDisabled });
+      await chrome.runtime
+        .sendMessage({ action: "syncRules" })
+        .catch(() => null);
       renderState();
       chrome.tabs.reload(tab.id);
     } catch (_e) {

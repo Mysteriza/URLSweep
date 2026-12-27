@@ -42,7 +42,7 @@ jobs:
       - name: Build Extension ZIP
         run: |
           mkdir -p dist
-          zip -r dist/URLSweep.zip icons/ options/ popup/ background.js content.js shared.js manifest.json README.md
+          zip -r dist/URLSweep.zip icons/ options/ popup/ screenshots/ background.js content.js shared.js manifest.json README.md
 
       - name: Generate Changelog
         id: changelog

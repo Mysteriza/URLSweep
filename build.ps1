@@ -42,7 +42,8 @@ $Includes = @(
     "content.js",
     "shared.js",
     "manifest.json",
-    "README.md"
+    "README.md",
+    "screenshots"
 )
 
 # Create a temporary directory to gather files
