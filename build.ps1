@@ -1,6 +1,6 @@
 # build.ps1
 # Script to package the URLSweep extension into a clean ZIP file for GitHub Releases
-# Automatically increments the patch version in manifest.json
+# Version stays as declared in manifest.json (single source of truth)
 
 $ExtensionName = "URLSweep"
 $SourceDir = $PSScriptRoot
@@ -10,23 +10,13 @@ $ManifestPath = Join-Path $SourceDir "manifest.json"
 
 Write-Host "Building $ExtensionName..."
 
-# Auto-increment version in manifest.json
+# Report the version declared in manifest.json (never modified here)
 if (Test-Path $ManifestPath) {
     $ManifestContent = Get-Content $ManifestPath -Raw
-    $VersionMatch = [regex]::Match($ManifestContent, '"version"\s*:\s*"(\d+)\.(\d+)\.(\d+)"')
-    
+    $VersionMatch = [regex]::Match($ManifestContent, '"version"\s*:\s*"([\d\.]+)"')
+
     if ($VersionMatch.Success) {
-        $Major = [int]$VersionMatch.Groups[1].Value
-        $Minor = [int]$VersionMatch.Groups[2].Value
-        $Patch = [int]$VersionMatch.Groups[3].Value
-        
-        $NewPatch = $Patch + 1
-        $NewVersion = "$Major.$Minor.$NewPatch"
-        
-        $ManifestContent = $ManifestContent -replace '"version"\s*:\s*"\d+\.\d+\.\d+"', "`"version`": `"$NewVersion`""
-        $ManifestContent | Out-File $ManifestPath -Encoding UTF8 -NoNewline
-        
-        Write-Host "Version bumped: $Major.$Minor.$Patch -> $NewVersion" -ForegroundColor Cyan
+        Write-Host "Version: $($VersionMatch.Groups[1].Value)" -ForegroundColor Cyan
     }
     else {
         Write-Host "Warning: Could not parse version from manifest.json" -ForegroundColor Yellow
@@ -50,6 +40,7 @@ $Includes = @(
     "popup",
     "background.js",
     "content.js",
+    "shared.js",
     "manifest.json",
     "README.md"
 )

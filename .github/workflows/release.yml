@@ -21,36 +21,16 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Auto-Increment Version
+      # manifest.json is the single version source. Bump it (and the
+      # mirrored package.json version) in the release commit itself;
+      # the workflow tags exactly that version and fails if the tag
+      # already exists.
+      - name: Read Version
         id: version
         run: |
-          # Read current version from manifest.json
           CURRENT_VERSION=$(jq -r '.version' manifest.json)
-          MAJOR=$(echo $CURRENT_VERSION | cut -d. -f1)
-          MINOR=$(echo $CURRENT_VERSION | cut -d. -f2)
-          PATCH=$(echo $CURRENT_VERSION | cut -d. -f3)
-
-          # Increment patch version
-          NEW_PATCH=$((PATCH + 1))
-          NEW_VERSION="$MAJOR.$MINOR.$NEW_PATCH"
-
-          # Update manifest.json with new version
-          jq --arg ver "$NEW_VERSION" '.version = $ver' manifest.json > manifest.tmp.json
-          mv manifest.tmp.json manifest.json
-
-          # Set environment variable
-          echo "VERSION=v$NEW_VERSION" >> $GITHUB_ENV
-          echo "NEW_VERSION=$NEW_VERSION" >> $GITHUB_ENV
-
-          echo "Version bumped: $CURRENT_VERSION -> $NEW_VERSION"
-
-      - name: Commit Version Update
-        run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-          git add manifest.json
-          git commit -m "chore: bump version to ${{ env.NEW_VERSION }} [skip ci]"
-          git push
+          echo "VERSION=v$CURRENT_VERSION" >> $GITHUB_ENV
+          echo "Release version: $CURRENT_VERSION"
 
       - name: Create and Push Git Tag
         run: |
@@ -59,8 +39,8 @@ jobs:
 
       - name: Build Extension ZIP
         run: |
-          mkdir dist
-          zip -r dist/NeatURL.zip icons/ options/ popup/ background.js content.js manifest.json README.md
+          mkdir -p dist
+          zip -r dist/URLSweep.zip icons/ options/ popup/ background.js content.js shared.js manifest.json README.md
 
       - name: Generate Changelog
         id: changelog
@@ -83,9 +63,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.VERSION }}
-          name: NeatURL ${{ env.VERSION }}
+          name: URLSweep ${{ env.VERSION }}
           body_path: release_body.txt
-          files: dist/NeatURL.zip
+          files: dist/URLSweep.zip
           draft: false
           prerelease: false
         env:

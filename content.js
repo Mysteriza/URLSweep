@@ -1,39 +1,26 @@
 // content.js
 // Content script - SPA URL cleaning with retry messaging
 
-// ============================================================
-// Constants (module-level, never change)
-// ============================================================
-
-const SAFE_PARAMS = new Set([
-  "v", "t", "list", "index", "pp", "s",
-  "q", "search", "page", "sort", "filter",
-  "lang", "hl", "gl",
-  // Auth/OAuth parameters that must never be stripped
-  "code", "state", "scope", "redirect_uri", "response_type",
-  "client_id", "client_secret", "grant_type", "access_token",
-  "token_type", "refresh_token", "expires_in", "id_token",
-  "session", "session_id", "token", "rtoken",
-  "auth", "callback", "return_to",
-  "next", "continue", "destination", "goto",
-  "username", "password", "twoFA", "mfa", "verify",
-  "reset_token", "resetToken", "verification_code",
-  "email_token",
-]);
-
-const AUTH_PATH_PATTERNS = new Set([
-  "/login", "/signin", "/signup", "/register", "/auth",
-  "/oauth", "/authorize", "/callback", "/verify", "/verify-email",
-  "/forgot-password", "/reset-password", "/two-factor", "/2fa",
-  "/mfa", "/session", "/sso",
-]);
+const {
+  AUTH_PATH_PATTERNS,
+  checkDomainAllowed,
+  compileProviders,
+  isValidParam,
+  stripProviderParams,
+} = globalThis.URLSweepShared;
 
 // ============================================================
 // State
 // ============================================================
 
+/** @type {Array<object>} compiled upstream providers */
+let compiledProviders = [];
 /** @type {Set<string>} */
-let trackingParams = new Set();
+let customTrackers = new Set();
+
+function hasRules() {
+  return compiledProviders.length > 0 || customTrackers.size > 0;
+}
 let isGloballyDisabled = false;
 let isAllowedOnDomain = false;
 let isInitialized = false;
@@ -54,25 +41,17 @@ let storageChangeTimeout = null;
 // Utilities
 // ============================================================
 
-function isDomainMatch(hostname, pattern) {
-  return hostname === pattern || hostname.endsWith("." + pattern);
-}
-
-function checkDomainAllowed(domain, allowlist) {
-  if (!allowlist || allowlist.length === 0) return false;
-  return allowlist.some((d) => isDomainMatch(domain, d));
-}
-
-function isSafeParam(key) {
-  return SAFE_PARAMS.has(key.toLowerCase());
-}
-
+// Match whole path segments only, so paths such as /author or
+// /blog/auth-tips are not mistaken for authentication pages.
 function isAuthPage() {
   const pathname = window.location.pathname.toLowerCase();
-  for (const pattern of AUTH_PATH_PATTERNS) {
-    if (pathname.includes(pattern)) return true;
-  }
-  return false;
+  return AUTH_PATH_PATTERNS.some(
+    (pattern) =>
+      pathname === pattern ||
+      pathname.startsWith(pattern + "/") ||
+      pathname.includes(pattern + "/") ||
+      pathname.endsWith(pattern),
+  );
 }
 
 /**
@@ -136,7 +115,10 @@ async function init() {
     if (resp) {
       isGloballyDisabled = !!resp.isGloballyDisabled;
       isAllowedOnDomain = !!resp.isAllowed;
-      trackingParams = new Set(resp.trackers || []);
+      compiledProviders = compileProviders(resp.providers || []);
+      customTrackers = new Set(
+        (resp.customTrackers || []).filter((p) => isValidParam(p)),
+      );
     }
   } catch (_e) {
     // Will retry on navigation
@@ -144,7 +126,7 @@ async function init() {
 
   isInitialized = true;
 
-  if (!isGloballyDisabled && !isAllowedOnDomain && trackingParams.size > 0) {
+  if (!isGloballyDisabled && !isAllowedOnDomain && hasRules()) {
     cleanCurrentUrl();
     startUrlCheck();
   } else {
@@ -153,12 +135,7 @@ async function init() {
 }
 
 function cleanCurrentUrl() {
-  if (
-    !isInitialized ||
-    isGloballyDisabled ||
-    isAllowedOnDomain ||
-    trackingParams.size === 0
-  ) {
+  if (!isInitialized || isGloballyDisabled || isAllowedOnDomain || !hasRules()) {
     return;
   }
 
@@ -166,52 +143,20 @@ function cleanCurrentUrl() {
 
   try {
     const url = new URL(window.location.href);
-    let changed = false;
+    const removed = stripProviderParams(url, compiledProviders, customTrackers);
+    if (removed === 0) return;
 
-    // Query params
-    const toDelete = [];
-    url.searchParams.forEach((_v, key) => {
-      if (trackingParams.has(key) && !isSafeParam(key)) {
-        toDelete.push(key);
-      }
-    });
-    if (toDelete.length > 0) {
-      toDelete.forEach((k) => url.searchParams.delete(k));
-      changed = true;
+    try {
+      window.history.replaceState(null, "", url.toString());
+    } catch (_e) {
+      return;
     }
 
-    // Hash params
-    const hashDel = [];
-    if (url.hash.includes("=")) {
-      const hp = new URLSearchParams(url.hash.substring(1));
-      hp.forEach((_v, key) => {
-        if (trackingParams.has(key) && !isSafeParam(key)) {
-          hashDel.push(key);
-        }
-      });
-      if (hashDel.length > 0) {
-        hashDel.forEach((k) => hp.delete(k));
-        url.hash = hp.toString() ? "#" + hp.toString() : "";
-        changed = true;
-      }
-    }
-
-    if (changed) {
-      try {
-        window.history.replaceState(null, "", url.toString());
-      } catch (_e) {
-        return;
-      }
-
-      const total = toDelete.length + hashDel.length;
-      if (total > 0) {
-        postMessage({
-          action: "recordStats",
-          domain: window.location.hostname,
-          count: total,
-        }).catch(() => {});
-      }
-    }
+    postMessage({
+      action: "recordStats",
+      domain: window.location.hostname,
+      count: removed,
+    }).catch(() => {});
   } catch (_e) {
     // Ignore
   }
@@ -246,7 +191,12 @@ window.addEventListener("hashchange", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     stopUrlCheck();
-  } else if (isInitialized && !isGloballyDisabled && !isAllowedOnDomain) {
+  } else if (
+    isInitialized &&
+    !isGloballyDisabled &&
+    !isAllowedOnDomain &&
+    hasRules()
+  ) {
     startUrlCheck();
   }
 });
@@ -259,24 +209,42 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
   if (namespace !== "local") return;
 
   clearTimeout(storageChangeTimeout);
-  storageChangeTimeout = setTimeout(() => {
+  storageChangeTimeout = setTimeout(async () => {
     if (changes.isGloballyDisabled) {
-      isGloballyDisabled = changes.isGloballyDisabled.newValue;
+      isGloballyDisabled = !!changes.isGloballyDisabled.newValue;
       if (isGloballyDisabled) stopUrlCheck();
-      else if (isInitialized && !isAllowedOnDomain) startUrlCheck();
+      else if (isInitialized && !isAllowedOnDomain && hasRules()) {
+        startUrlCheck();
+      }
     }
 
     if (changes.allowlist) {
       const host = window.location.hostname;
       isAllowedOnDomain = checkDomainAllowed(host, changes.allowlist.newValue);
       if (isAllowedOnDomain) stopUrlCheck();
-      else if (isInitialized && !isGloballyDisabled) startUrlCheck();
+      else if (isInitialized && !isGloballyDisabled && hasRules()) {
+        startUrlCheck();
+      }
     }
 
-    if (changes.upstreamParams || changes.customTrackers) {
-      const up = changes.upstreamParams?.newValue || [];
-      const cu = changes.customTrackers?.newValue || [];
-      trackingParams = new Set([...up, ...cu]);
+    if (changes.upstreamProviders || changes.customTrackers) {
+      // Re-read both: a change to one does not carry the other.
+      const data = await chrome.storage.local.get([
+        "upstreamProviders",
+        "customTrackers",
+      ]);
+      compiledProviders = compileProviders(data.upstreamProviders || []);
+      customTrackers = new Set(
+        (data.customTrackers || []).filter((p) => isValidParam(p)),
+      );
+      if (
+        isInitialized &&
+        !isGloballyDisabled &&
+        !isAllowedOnDomain &&
+        hasRules()
+      ) {
+        startUrlCheck();
+      }
     }
 
     cleanCurrentUrl();

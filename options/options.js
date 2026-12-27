@@ -1,6 +1,8 @@
 // options.js
 
 document.addEventListener("DOMContentLoaded", async () => {
+  const { isSafeParam, isValidParam, normalizeDomain } =
+    globalThis.URLSweepShared;
   // ============================================================
   // DOM Elements
   // ============================================================
@@ -33,13 +35,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     allowlist = [],
     customTrackers = [],
     stats = {},
-    upstreamParams = [],
-    lastFetchTime = null,
+    lastFetchTime: storedFetchTime = null,
   } = await chrome.storage.local.get([
     "allowlist",
     "customTrackers",
     "stats",
-    "upstreamParams",
     "lastFetchTime",
   ]);
 
@@ -47,6 +47,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let currentAllowlist = [...allowlist];
   let currentCustomTrackers = [...customTrackers];
   let currentStats = { ...stats };
+  let lastFetchTime = storedFetchTime;
 
   // ============================================================
   // Notification Helper
@@ -64,22 +65,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const notification = document.createElement("div");
     notification.id = "import-notification";
-    notification.style.cssText = `
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      padding: 14px 24px;
-      border-radius: 8px;
-      font-size: 14px;
-      font-family: inherit;
-      z-index: 10000;
-      animation: slideIn 0.3s ease;
-      max-width: 350px;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
-      ${isError
-        ? "background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;"
-        : "background: #d1fae5; color: #065f46; border: 1px solid #10b981;"}
-    `;
+    notification.className =
+      "import-notification" + (isError ? " import-notification-error" : "");
+    notification.setAttribute("role", isError ? "alert" : "status");
     notification.textContent = message;
     document.body.appendChild(notification);
 
@@ -134,18 +122,10 @@ document.addEventListener("DOMContentLoaded", async () => {
    */
   const renderStats = () => {
     const elUpdated = document.getElementById("stat-updated");
-    const elElements = document.getElementById("stat-elements");
-    const elBlocked = document.getElementById("stat-blocked");
-    const elPct = document.getElementById("stat-pct");
-    const barBlocked = document.getElementById("progress-blocked");
-    const barElements = document.getElementById("progress-elements");
-
-    // Legacy Stats Variables
     const elTotal = document.getElementById("stat-total");
     const elToday = document.getElementById("stat-today");
     const elWeek = document.getElementById("stat-week");
 
-    // Last Updated Format (24H)
     if (lastFetchTime && elUpdated) {
       const d = new Date(lastFetchTime);
       const hh = String(d.getHours()).padStart(2, "0");
@@ -155,48 +135,33 @@ document.addEventListener("DOMContentLoaded", async () => {
       elUpdated.textContent = `Last updated: Unknown`;
     }
 
-    // Dynamic Stats Logic
-    const tInspected = currentStats.inspected || 0;
     const tBlocked = currentStats.total || 0;
-
-    if (elElements) elElements.textContent = tInspected.toLocaleString();
-    if (elBlocked) elBlocked.textContent = tBlocked.toLocaleString();
-
-    if (tInspected > 0) {
-      const pctValue = (tBlocked / tInspected) * 100;
-      if (elPct) elPct.textContent = `${pctValue.toFixed(3)}%`;
-
-      if (barBlocked && barElements) {
-        barBlocked.style.width = `${pctValue}%`;
-        barElements.style.width = `${100 - pctValue}%`;
-      }
-    } else {
-      if (elPct) elPct.textContent = "0.000%";
-      if (barBlocked && barElements) {
-        barBlocked.style.width = "0%";
-        barElements.style.width = "100%";
-      }
-    }
-
-    // --- Legacy Historic Stats ---
     if (elTotal) elTotal.textContent = tBlocked.toLocaleString();
 
-    // Today
-    const todayStr = new Date().toLocaleDateString("en-CA");
-    if (elToday)
-      elToday.textContent = (
-        currentStats[todayStr] ? currentStats[todayStr].total : 0
-      ).toLocaleString();
+    // Daily buckets store their own total. Buckets from older versions
+    // may only carry per-domain counts, so fall back to summing them.
+    const dayTotal = (bucket) => {
+      if (!bucket || typeof bucket !== "object") return 0;
+      if (typeof bucket.total === "number" && bucket.total > 0) {
+        return bucket.total;
+      }
+      return Object.entries(bucket).reduce(
+        (sum, [key, value]) =>
+          key !== "total" && key !== "inspected" && typeof value === "number"
+            ? sum + value
+            : sum,
+        0,
+      );
+    };
 
-    // Past 7 Days
+    const todayStr = new Date().toLocaleDateString("en-CA");
+    if (elToday) elToday.textContent = dayTotal(currentStats[todayStr]).toLocaleString();
+
     let weekTotal = 0;
     for (let i = 0; i < 7; i++) {
       const d = new Date();
       d.setDate(d.getDate() - i);
-      const dStr = d.toLocaleDateString("en-CA");
-      if (currentStats[dStr]) {
-        weekTotal += currentStats[dStr].total;
-      }
+      weekTotal += dayTotal(currentStats[d.toLocaleDateString("en-CA")]);
     }
     if (elWeek) elWeek.textContent = weekTotal.toLocaleString();
   };
@@ -222,19 +187,13 @@ document.addEventListener("DOMContentLoaded", async () => {
    */
   allowlistForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    let domain = allowlistInput.value.trim().toLowerCase();
+    const domain = normalizeDomain(allowlistInput.value);
 
-    // Simple domain extraction if user pastes full URL
-    try {
-      if (domain.includes("http")) {
-        const url = new URL(domain);
-        domain = url.hostname;
-      }
-    } catch (e) {
-      // Invalid URL, use as-is
+    if (!domain) {
+      showImportNotification("Enter a valid domain, for example example.com.", true);
+      return;
     }
-
-    if (domain && !currentAllowlist.includes(domain)) {
+    if (!currentAllowlist.includes(domain)) {
       currentAllowlist.push(domain);
       await saveState();
       allowlistInput.value = "";
@@ -246,20 +205,38 @@ document.addEventListener("DOMContentLoaded", async () => {
    */
   customParamsForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const rawVal = customParamsInput.value;
-    // Split by commas or newlines, sanitize, and remove empty entries
-    const params = rawVal
+    const params = customParamsInput.value
       .split(/[\n,]+/)
       .map((p) => p.trim())
       .filter((p) => p.length > 0);
 
+    const invalid = params.filter((p) => !isValidParam(p));
+    const protectedParams = params.filter(
+      (p) => isValidParam(p) && isSafeParam(p),
+    );
+    const usable = params.filter(
+      (p) => isValidParam(p) && !isSafeParam(p),
+    );
+
     let added = false;
-    params.forEach((param) => {
+    usable.forEach((param) => {
       if (!currentCustomTrackers.includes(param)) {
         currentCustomTrackers.push(param);
         added = true;
       }
     });
+
+    if (invalid.length > 0) {
+      showImportNotification(
+        `Skipped invalid parameter(s): ${invalid.slice(0, 5).join(", ")}. Use letters, numbers, _ - . only.`,
+        true,
+      );
+    } else if (protectedParams.length > 0) {
+      showImportNotification(
+        `Skipped protected parameter(s): ${protectedParams.slice(0, 5).join(", ")}. These are needed for login or page function.`,
+        true,
+      );
+    }
 
     if (added) {
       await saveState();
@@ -305,7 +282,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const a = document.createElement("a");
     a.href = url;
-    a.download = `cleanurls_backup_${new Date().toISOString().split("T")[0]}.json`;
+    a.download = `urlsweep_backup_${new Date().toISOString().split("T")[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
   });
@@ -317,49 +294,61 @@ document.addEventListener("DOMContentLoaded", async () => {
     const file = e.target.files[0];
     if (!file) return;
 
+    if (file.size > 1000000) {
+      showImportNotification("Backup file is larger than 1 MB.", true);
+      e.target.value = "";
+      return;
+    }
+
     try {
-      // Modern File API
       const text = await file.text();
       const importedData = JSON.parse(text);
 
-      // Validate and filter allowlist
       if (Array.isArray(importedData.allowlist)) {
-        const validDomains = importedData.allowlist.filter(
-          (d) => typeof d === "string" && d.length > 0,
-        );
+        const validDomains = importedData.allowlist
+          .slice(0, 1000)
+          .map((d) => normalizeDomain(d))
+          .filter(Boolean);
         currentAllowlist = [...new Set([...currentAllowlist, ...validDomains])];
       }
 
-      // Validate and filter custom trackers
       if (Array.isArray(importedData.customTrackers)) {
-        const validParams = importedData.customTrackers.filter(
-          (p) => typeof p === "string" && p.length > 0,
-        );
+        const validParams = importedData.customTrackers
+          .slice(0, 1000)
+          .filter((p) => isValidParam(p) && !isSafeParam(p));
         currentCustomTrackers = [
           ...new Set([...currentCustomTrackers, ...validParams]),
         ];
       }
 
-      // Validate and merge stats
+      // Merge stats, accepting only the total counter and YYYY-MM-DD
+      // day buckets. Other keys, including prototype-polluting names,
+      // are ignored.
       if (importedData.stats && typeof importedData.stats === "object") {
         const mergedStats = { ...currentStats };
+        const dayKey = /^\d{4}-\d{2}-\d{2}$/;
+        const usableNumber = (v) =>
+          typeof v === "number" && Number.isFinite(v) && v >= 0;
 
-        for (const key in importedData.stats) {
-          if (typeof importedData.stats[key] === "number") {
-            // Primitive sum like "total" or "inspected"
-            mergedStats[key] =
-              (mergedStats[key] || 0) + importedData.stats[key];
-          } else if (
-            typeof importedData.stats[key] === "object" &&
-            importedData.stats[key] !== null
-          ) {
-            // Deep merge for date objects
-            if (!mergedStats[key]) mergedStats[key] = {};
-            for (const subKey in importedData.stats[key]) {
-              if (typeof importedData.stats[key][subKey] === "number") {
-                mergedStats[key][subKey] =
-                  (mergedStats[key][subKey] || 0) +
-                  importedData.stats[key][subKey];
+        for (const key of Object.keys(importedData.stats)) {
+          const value = importedData.stats[key];
+          if (key === "total" && usableNumber(value)) {
+            mergedStats.total = (mergedStats.total || 0) + value;
+          } else if (dayKey.test(key) && value && typeof value === "object") {
+            if (!mergedStats[key] || typeof mergedStats[key] !== "object") {
+              mergedStats[key] = { total: 0 };
+            }
+            for (const subKey of Object.keys(value)) {
+              const subValue = value[subKey];
+              if (!usableNumber(subValue)) continue;
+              if (subKey === "total") {
+                mergedStats[key].total = (mergedStats[key].total || 0) + subValue;
+              } else {
+                const domain = normalizeDomain(subKey);
+                if (domain) {
+                  mergedStats[key][domain] =
+                    (mergedStats[key][domain] || 0) + subValue;
+                }
               }
             }
           }
@@ -400,6 +389,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       currentStats = { ...(changes.stats.newValue || {}) };
       renderStats();
     }
+
+    if (changes.lastFetchTime) {
+      lastFetchTime = changes.lastFetchTime.newValue || null;
+      renderStats();
+    }
   });
 
   // ============================================================
@@ -407,27 +401,37 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ============================================================
 
   const resetModal = document.getElementById("reset-modal");
+  const btnResetStats = document.getElementById("btn-reset-stats");
+  const btnModalCancel = document.getElementById("btn-modal-cancel");
 
-  document.getElementById("btn-reset-stats").addEventListener("click", () => {
-    resetModal.classList.add("active");
-  });
-
-  document.getElementById("btn-modal-cancel").addEventListener("click", () => {
+  const closeResetModal = () => {
     resetModal.classList.remove("active");
+    btnResetStats.focus();
+  };
+
+  btnResetStats.addEventListener("click", () => {
+    resetModal.classList.add("active");
+    btnModalCancel.focus();
   });
+
+  btnModalCancel.addEventListener("click", closeResetModal);
 
   resetModal.addEventListener("click", (e) => {
-    if (e.target === resetModal) {
-      resetModal.classList.remove("active");
+    if (e.target === resetModal) closeResetModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && resetModal.classList.contains("active")) {
+      closeResetModal();
     }
   });
 
   document
     .getElementById("btn-modal-confirm")
     .addEventListener("click", async () => {
-      await chrome.storage.local.set({ stats: { total: 0, inspected: 0 } });
-      currentStats = { total: 0, inspected: 0 };
-      resetModal.classList.remove("active");
+      await chrome.storage.local.set({ stats: { total: 0 } });
+      currentStats = { total: 0 };
+      closeResetModal();
       renderStats();
     });
 

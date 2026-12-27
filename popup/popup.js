@@ -1,73 +1,18 @@
 // popup.js
 // Popup UI for URLSweep extension
 
-// ============================================================
-// Safe Parameters (never strip these)
-// ============================================================
-const SAFE_PARAMS = Object.freeze(
-  new Set([
-    "code", "state", "scope", "redirect_uri", "response_type",
-    "client_id", "client_secret", "grant_type", "access_token",
-    "token_type", "refresh_token", "expires_in", "id_token",
-    "session", "token", "auth", "callback", "return_to",
-    "next", "continue", "destination",
-    "goto", "username", "password", "twoFA", "mfa", "verify",
-    "reset_token", "resetToken", "verification_code",
-  ])
-);
-
-// ============================================================
-// Utilities
-// ============================================================
-
-function isSafeParam(param) {
-  return SAFE_PARAMS.has(param.toLowerCase());
-}
-
-function isDomainMatch(hostname, pattern) {
-  if (!hostname || !pattern) return false;
-  return hostname === pattern || hostname.endsWith("." + pattern);
-}
-
-function checkDomainAllowed(domain, allowlist) {
-  if (!allowlist || allowlist.length === 0) return false;
-  return allowlist.some((d) => isDomainMatch(domain, d));
-}
-
-function purifyUrl(urlString, trackers) {
-  if (!urlString || !trackers?.size) return null;
-
-  if (!urlString.startsWith("http")) {
-    urlString = "https://" + urlString;
-  }
-
-  try {
-    const url = new URL(urlString);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    if (
-      urlString.startsWith("javascript:") ||
-      urlString.startsWith("data:") ||
-      urlString.startsWith("vbscript:")
-    ) {
-      return null;
-    }
-
-    const toDelete = [];
-    url.searchParams.forEach((_v, key) => {
-      if (trackers.has(key) && !isSafeParam(key)) toDelete.push(key);
-    });
-    toDelete.forEach((k) => url.searchParams.delete(k));
-    return url.toString();
-  } catch (_e) {
-    return null;
-  }
-}
+const {
+  checkDomainAllowed,
+  compileProviders,
+  isDomainMatch,
+  purifyUrl,
+} = globalThis.URLSweepShared;
 
 function showToast(message, type) {
   const toast = document.getElementById("toast");
   if (!toast) return;
   toast.textContent = message;
-  toast.className = "toast toast-" + (type || "info");
+  toast.className = "toast show toast-" + (type || "info");
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => {
     toast.className = "toast";
@@ -107,7 +52,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  if (!tab || !tab.url || !tab.url.startsWith("http")) {
+  let currentDomain = "";
+  try {
+    const parsed = tab?.url ? new URL(tab.url) : null;
+    if (parsed && (parsed.protocol === "http:" || parsed.protocol === "https:")) {
+      currentDomain = parsed.hostname;
+    }
+  } catch (_e) {
+    currentDomain = "";
+  }
+
+  if (!currentDomain) {
     domainNameEl.textContent = "Unsupported Page";
     statusTextEl.textContent = "URLSweep does not run here";
     statusIcon.innerHTML = iconCross;
@@ -115,36 +70,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     btnToggleGlobal.disabled = true;
     return;
   }
-
-  const currentDomain = new URL(tab.url).hostname;
   domainNameEl.textContent = currentDomain;
 
   // Load state from storage
   let allowlist = [];
   let isGloballyDisabled = false;
   let stats = {};
-  let allTrackers = new Set();
+  let compiledProviders = [];
+  let customTrackers = new Set();
 
   try {
     const data = await chrome.storage.local.get([
       "allowlist",
       "isGloballyDisabled",
       "stats",
-      "upstreamParams",
+      "upstreamProviders",
       "customTrackers",
     ]);
     allowlist = data.allowlist || [];
     isGloballyDisabled = !!data.isGloballyDisabled;
     stats = data.stats || {};
 
-    // Populate tracker set for purifier
-    (data.upstreamParams || []).forEach((x) => allTrackers.add(x));
-    (data.customTrackers || []).forEach((x) => allTrackers.add(x));
+    compiledProviders = compileProviders(data.upstreamProviders || []);
+    customTrackers = new Set(data.customTrackers || []);
   } catch (_e) {
     showToast("Failed to load settings", "error");
   }
 
-  const isAllowed = checkDomainAllowed(currentDomain, allowlist);
+  let isAllowed = checkDomainAllowed(currentDomain, allowlist);
 
   // Calculate domain stats
   let domainTotal = 0;
@@ -193,7 +146,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderState();
 
   // Enable/disable purify button based on tracker availability
-  btnPurify.disabled = allTrackers.size === 0;
+  btnPurify.disabled = compiledProviders.length === 0 && customTrackers.size === 0;
 
   // Site toggle
   btnToggleSite.addEventListener("click", async () => {
@@ -201,8 +154,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       const d = await chrome.storage.local.get("allowlist");
       let curr = d.allowlist || [];
       if (isAllowed) {
-        curr = curr.filter((x) => x !== currentDomain);
-      } else {
+        // Remove entries covering this host, including a parent domain.
+        curr = curr.filter((x) => !isDomainMatch(currentDomain, x));
+      } else if (!curr.includes(currentDomain)) {
         curr.push(currentDomain);
       }
       await chrome.storage.local.set({ allowlist: curr });
@@ -226,6 +180,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  purifyInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !btnPurify.disabled) btnPurify.click();
+  });
+
   // Purify handler
   btnPurify.addEventListener("click", async () => {
     const raw = purifyInput.value.trim();
@@ -238,23 +196,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     btnPurify.textContent = "Processing...";
 
     try {
-      const clean = purifyUrl(raw, allTrackers);
+      const clean = purifyUrl(raw, compiledProviders, customTrackers);
       if (clean === null) {
         showToast("Invalid URL format", "error");
         return;
       }
 
-      // Sanitize for input display (prevent XSS)
-      const safe = clean.replace(/[<>"']/g, (c) => {
-        const map = {
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        };
-        return map[c] || c;
-      });
-      purifyInput.value = safe;
+      // Assigning through value is not HTML parsing, so no escaping needed.
+      purifyInput.value = clean;
 
       try {
         await navigator.clipboard.writeText(clean);
@@ -263,9 +212,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         showToast("URL purified (copy failed)", "info");
       }
     } catch (_e) {
-      showToast("An error occurred", "error");
+      showToast("Purify failed. Check the URL and try again.", "error");
     } finally {
-      btnPurify.disabled = allTrackers.size === 0;
+      btnPurify.disabled = compiledProviders.length === 0 && customTrackers.size === 0;
       btnPurify.textContent = "Purify";
     }
   });

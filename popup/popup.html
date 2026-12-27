@@ -3,8 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://*;" />
-    <title>URLSweep — URL Tracking Remover</title>
+    <title>URLSweep: URL Tracking Remover</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
@@ -12,6 +11,7 @@
       <div class="header">
         <div class="logo">
           <svg
+            aria-hidden="true"
             width="24"
             height="24"
             viewBox="0 0 24 24"
@@ -31,6 +31,7 @@
           title="Open Settings"
         >
           <svg
+            aria-hidden="true"
             width="20"
             height="20"
             viewBox="0 0 24 24"
@@ -47,7 +48,7 @@
       </div>
 
       <div class="status-card">
-        <div id="status-icon" class="status-circle active">
+        <div id="status-icon" class="status-circle active" aria-hidden="true">
           <svg
             width="24"
             height="24"
@@ -64,11 +65,7 @@
       </div>
 
       <div class="action-buttons">
-        <button
-          id="btn-toggle-site"
-          class="btn btn-secondary btn-block"
-          style="margin-bottom: 8px"
-        >
+        <button id="btn-toggle-site" class="btn btn-secondary btn-block">
           Disable for this website
         </button>
         <button id="btn-toggle-global" class="btn btn-primary btn-block">
@@ -112,6 +109,7 @@
       aria-live="assertive"
     ></div>
 
+    <script src="../shared.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

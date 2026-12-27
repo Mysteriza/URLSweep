@@ -3,7 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://*;" />
     <title>URLSweep Configuration</title>
     <link rel="stylesheet" href="options.css" />
   </head>
@@ -22,41 +21,18 @@
       <main class="main-content">
         <!-- Active Rules Section -->
         <section class="card">
-          <header
-            class="card-header"
-            style="
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              padding-bottom: 24px;
-            "
-          >
+          <header class="card-header card-header-row">
             <div>
-              <h2 style="margin-bottom: 0">Filter Rules</h2>
-              <p style="margin-top: 4px">
-                Tracking rules are updated daily from upstream.
-              </p>
+              <h2>Filter Rules</h2>
+              <p>Tracking rules are checked daily and refreshed weekly from upstream.</p>
             </div>
-            <div style="text-align: right">
-              <div
-                id="stat-updated"
-                style="
-                  font-size: 12px;
-                  color: var(--text-muted);
-                  margin-bottom: 8px;
-                "
-              >
-                Last updated: -
-              </div>
+            <div class="header-actions">
+              <div id="stat-updated" class="stat-updated">Last updated: -</div>
               <a
                 href="https://rules2.clearurls.xyz/data.minify.json"
                 target="_blank"
+                rel="noopener noreferrer"
                 class="btn btn-secondary btn-sm"
-                style="
-                  padding: 6px 12px;
-                  font-size: 13px;
-                  text-decoration: none;
-                "
                 >View Source</a
               >
             </div>
@@ -70,42 +46,8 @@
             <p>Overview of tracking parameters stripped by URLSweep.</p>
           </header>
           <div class="card-body">
-            <!-- Dynamic Progress Bar -->
-            <div class="stats-progress-container">
-              <div class="stats-progress-track">
-                <div
-                  class="stats-progress-blocked"
-                  id="progress-blocked"
-                  style="width: 0%"
-                ></div>
-                <div
-                  class="stats-progress-elements"
-                  id="progress-elements"
-                  style="width: 100%"
-                ></div>
-              </div>
-            </div>
-
-            <!-- Stats Rows -->
-            <div class="stats-list-container">
-              <div class="stats-list-row">
-                <span class="stats-label">Elements</span>
-                <span class="stats-value text-info" id="stat-elements">0</span>
-              </div>
-              <div class="stats-list-row">
-                <span class="stats-label">Blocked</span>
-                <span class="stats-value text-danger" id="stat-blocked">0</span>
-              </div>
-              <div class="stats-list-row">
-                <span class="stats-label">Percentage</span>
-                <span class="stats-value text-success" id="stat-pct"
-                  >0.000%</span
-                >
-              </div>
-            </div>
-
             <!-- Historical Stats Grid -->
-            <div class="stats-grid-legacy" style="margin-top: 24px">
+            <div class="stats-grid-legacy">
               <div class="stat-box">
                 <span class="stat-value" id="stat-total">0</span>
                 <span class="stat-label">Total Blocked</span>
@@ -120,7 +62,7 @@
               </div>
             </div>
 
-            <div style="margin-top: 24px; text-align: center">
+            <div class="center-actions">
               <button id="btn-reset-stats" class="btn btn-danger">
                 Reset Statistics
               </button>
@@ -142,6 +84,7 @@
               <input
                 type="text"
                 id="allowlist-input"
+                aria-label="Domain to allowlist"
                 placeholder="e.g., example.com"
                 required
                 autocomplete="off"
@@ -171,6 +114,7 @@
             <form id="custom-params-form" class="input-group">
               <textarea
                 id="custom-params-input"
+                aria-label="Custom parameter names, separated by commas or new lines"
                 placeholder="Paste parameters here... (e.g. tracker1, tracker2)"
                 required
                 autocomplete="off"
@@ -201,7 +145,7 @@
           </header>
           <div class="card-body action-group">
             <button id="btn-export" class="btn btn-secondary">
-              <svg
+              <svg aria-hidden="true"
                 width="16"
                 height="16"
                 viewBox="0 0 24 24"
@@ -216,7 +160,7 @@
               Export Backup
             </button>
             <label for="btn-import" class="btn btn-secondary">
-              <svg
+              <svg aria-hidden="true"
                 width="16"
                 height="16"
                 viewBox="0 0 24 24"
@@ -241,9 +185,15 @@
     </div>
 
     <!-- Reset Confirmation Modal -->
-    <div id="reset-modal" class="modal-overlay">
+    <div
+      id="reset-modal"
+      class="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reset-modal-title"
+    >
       <div class="modal-card">
-        <h3>Reset Statistics?</h3>
+        <h3 id="reset-modal-title">Reset Statistics?</h3>
         <p>
           Are you sure you want to reset all tracking statistics? This action
           cannot be undone and you will lose all historical data.
@@ -267,7 +217,7 @@
           aria-label="Remove item"
           title="Remove"
         >
-          <svg
+          <svg aria-hidden="true"
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -284,6 +234,7 @@
       </li>
     </template>
 
+    <script src="../shared.js"></script>
     <script src="options.js"></script>
   </body>
 </html>

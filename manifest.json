@@ -1,7 +1,9 @@
 {
   "manifest_version": 3,
   "name": "URLSweep",
-  "version": "1.0.11",
+  "version": "1.1.0",
+  "minimum_chrome_version": "116",
+  "homepage_url": "https://github.com/Mysteriza/NeatURLs",
   "description": "Cleanly remove tracking parameters from URLs automatically. Stays up to date with ClearURLs.",
   "icons": {
     "16": "icons/icon16.png",
@@ -19,8 +21,7 @@
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "background.js",
-    "type": "module"
+    "service_worker": "background.js"
   },
   "action": {
     "default_popup": "popup/popup.html",
@@ -37,6 +38,7 @@
         "<all_urls>"
       ],
       "js": [
+        "shared.js",
         "content.js"
       ],
       "run_at": "document_start"
