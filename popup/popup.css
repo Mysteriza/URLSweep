@@ -1,12 +1,12 @@
 :root {
   --bg-base: #ffffff;
-  --bg-card: #f8fafc;
-  --text-main: #0f172a;
-  --text-dim: #64748b;
-  --border: #e2e8f0;
+  --bg-card: #fafafa;
+  --text-main: #171717;
+  --text-dim: #737373;
+  --border: #e5e5e5;
 
-  --primary: #334155;
-  --primary-hover: #0f172a;
+  --primary: #404040;
+  --primary-hover: #171717;
 
   --success: #10b981;
   --success-btn: #047857;
@@ -24,14 +24,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg-base: #0f172a;
-    --bg-card: #1e293b;
-    --text-main: #f8fafc;
-    --text-dim: #94a3b8;
-    --border: #334155;
+    --bg-base: #171717;
+    --bg-card: #262626;
+    --text-main: #fafafa;
+    --text-dim: #a3a3a3;
+    --border: #404040;
 
-    --primary: #cbd5e1;
-    --primary-hover: #f1f5f9;
+    --primary: #d4d4d4;
+    --primary-hover: #f5f5f5;
 
     --success: #10b981;
     --success-btn: #047857;
@@ -289,8 +289,8 @@ input:focus-visible {
   left: 50%;
   opacity: 0;
   transform: translateX(-50%) translateY(100px);
-  background-color: #1e293b;
-  color: #f8fafc;
+  background-color: #262626;
+  color: #fafafa;
   padding: 10px 20px;
   border-radius: 8px;
   font-size: 13px;
@@ -302,7 +302,7 @@ input:focus-visible {
   pointer-events: none;
   max-width: 90vw;
   text-align: center;
-  border: 1px solid #334155;
+  border: 1px solid #404040;
 }
 
 .toast.show {
@@ -323,7 +323,7 @@ input:focus-visible {
 }
 
 .toast-info {
-  background-color: #1e3a5f;
+  background-color: #1e40af;
   border-color: #3b82f6;
   color: #dbeafe;
 }

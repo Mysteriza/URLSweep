@@ -1,18 +1,18 @@
 :root {
   /* Color System */
-  --bg-base: #f7f9fb;
+  --bg-base: #fafafa;
   --bg-surface: #ffffff;
-  --bg-surface-hover: #f1f5f9;
+  --bg-surface-hover: #f5f5f5;
 
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-primary: #171717;
+  --text-secondary: #525252;
+  --text-muted: #737373;
 
-  --border-color: #cbd5e1;
+  --border-color: #d4d4d4;
 
-  --primary-color: #0f172a;
-  --primary-hover: #334155;
-  --primary-btn-bg: #0f172a;
+  --primary-color: #171717;
+  --primary-hover: #404040;
+  --primary-btn-bg: #171717;
   --focus-ring: #2563eb;
 
   --danger-color: #ef4444;
@@ -36,16 +36,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg-base: #0b0f19;
-    --bg-surface: #111827;
-    --bg-surface-hover: #1f2937;
+    --bg-base: #101010;
+    --bg-surface: #171717;
+    --bg-surface-hover: #262626;
 
-    --text-primary: #f1f5f9;
-    --text-secondary: #94a3b8;
-    --text-muted: #94a3b8;
+    --text-primary: #f5f5f5;
+    --text-secondary: #a3a3a3;
+    --text-muted: #a3a3a3;
 
-    --border-color: #1e293b;
-    --border-subtle: #1e293b;
+    --border-color: #333333;
+    --border-subtle: #333333;
 
     --primary-color: #60a5fa;
     --primary-hover: #1d4ed8;
@@ -188,7 +188,7 @@ body {
 
 @media (prefers-color-scheme: dark) {
   .stat-value {
-    color: #f1f5f9;
+    color: #f5f5f5;
   }
   .modal-overlay {
     background-color: rgba(0, 0, 0, 0.7);

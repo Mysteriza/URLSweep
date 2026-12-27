@@ -29,7 +29,7 @@ Popup, active on the current site:
 
 <img width="340" alt="URLSweep popup showing active status for www.example.com, site toggle, pause button, manual purifier, and blocked count" src="screenshots/popup.png" />
 
-Options page, version 1.1.0:
+Options page, version 1.1.1:
 
 <img width="720" alt="URLSweep options page showing filter rules, statistics dashboard, and website allowlist" src="screenshots/options.png" />
 
@@ -171,6 +171,17 @@ Releases are built by `.github/workflows/release.yml` on pushes to
 publishes the GitHub release.
 
 ## Changelog
+
+### v1.1.1 (27 Dec 2026)
+
+- Dark-mode surfaces are pure neutral gray now. The previous slate
+  navy read as purple-ish on dark backgrounds, so every surface,
+  card, and border token in both themes dropped its blue tint while
+  keeping WCAG AA contrast for text.
+- New extension icon: flat graphite tile with a white shield and
+  emerald check, matching the popup logo. The old red-orange broom
+  clip-art with sparkles is gone.
+- Screenshots regenerated from the current UI in both themes.
 
 ### v1.1.0 (27 Dec 2026)
 
